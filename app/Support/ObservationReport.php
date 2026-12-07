@@ -27,8 +27,140 @@ class ObservationReport
     /** Leading columns of every indicator's table. */
     public const LEADING = ['No', 'Tanggal Observasi', 'Unit', 'Diinput Oleh'];
 
-    /** @var array<string, string> field key => column heading */
+    /** Report marks for a "Ya" / "Tidak" answer: yes/no fields and choices labelled Ya or Tidak. */
+    public const YES = '✓';
+
+    public const NO = '✗';
+
+    public const ACHIEVED = 'Tercapai';
+
+    public const NOT_ACHIEVED = 'Tidak Tercapai';
+
+    /**
+     * Result columns: "Tercapai" only when every listed yes/no field is
+     * answered Ya (`all_yes`) or every listed field is filled in
+     * (`all_filled`), or the second datetime is at most `hours` after the first
+     * (`within`), placed right after the last of them. A rule applies to the
+     * INM form type, or (forms without one) to the indicator of that name;
+     * `replaces` drops a manually entered result field from the report.
+     */
+    private const RESULTS = [
+        'result:identification' => [
+            'form_type' => ObservationForms::IDENTIFICATION,
+            'heading' => 'Kriteria Identifikasi Pasien — Hasil',
+            'all_yes' => ['patient_name_verified', 'birth_date_verified'],
+        ],
+        'result:fall_prevention' => [
+            'form_type' => ObservationForms::FALL_PREVENTION,
+            'heading' => 'Upaya Pencegahan Risiko Jatuh — Hasil',
+            'all_yes' => ['initial_screening', 'follow_up_screening', 'education'],
+        ],
+        // shortcut: matched by indicator name, so renaming the indicator drops the column; add a stable code to indicators if names start changing.
+        'result:cppt' => [
+            'indicator' => 'Kelengkapan Pengisian CPPT SIMGOS Oleh PPA',
+            'heading' => 'Pengisian CPPT — Hasil',
+            'all_yes' => ['dokter', 'perawatbidan', 'gizi'],
+            'replaces' => 'keterangan',
+        ],
+        'result:simgos_specialist' => [
+            'indicator' => 'Kepatuhan Kelengkapan Pengisian SIMGOS Oleh Dokter Spesialis',
+            'heading' => 'CPPT — Hasil',
+            'all_yes' => ['subjective', 'objective', 'assessment', 'plan'],
+            'replaces' => 'keterangan',
+        ],
+        'result:medication_identification' => [
+            'indicator' => 'Identifikasi Pasien Sebelum Pemberian Obat/Produk Darah',
+            'heading' => 'Identifikasi — Hasil',
+            'all_yes' => ['nama', 'tanggal_lahir'],
+        ],
+        'result:hand_hygiene_outpatient' => [
+            'indicator' => 'Kepatuhan Hand Hygiene Di Pelayanan Rawat Jalan',
+            'heading' => '5 MOMEN CUCI TANGAN — HASIL',
+            'all_yes' => [
+                'sebelum_kontak_dengan_pasien',
+                'sebelum_melakukan_tindakan_aseptik',
+                'sesudah_kontak_dengan_pasien',
+                'sesudah_kontak_dengan_cairan_tubuh_pasien',
+                'sesudah_kontak_dengan_lingkungan_pasien',
+            ],
+        ],
+        'result:turp_irrigation' => [
+            'indicator' => 'Kepatuhan Irigasi Pada Pasien Post TURP Oleh Perawat Ruang Rawat Inap',
+            'heading' => 'Hasil Irigasi',
+            'all_filled' => [
+                'nama_perawat_yang_memastikan_tetesan_irigasi_awal_lancar',
+                'nama_perawat_yang_mengurangi_balon_fiksasi',
+                'nama_perawat_yang_mengatur_tetesan_irigasi_fc_60tpm',
+                'nama_perawat_yang_mengatur_tetesan_irigasi_fc_20tpm',
+                'nama_perawat_yang_menghentikan_irigasi',
+            ],
+        ],
+        'result:surgical_safety_checklist' => [
+            'indicator' => 'Kepatuhan Pelaksanaan dan Pengisian Formulir Rekam Medik Surgical Safety Checklist',
+            'heading' => 'Surgical Safety Checklist — Hasil',
+            'all_yes' => ['anestesisign_in', 'perawattime_out', 'dpjpsign_out'],
+        ],
+        'result:shift_handover' => [
+            'indicator' => 'Kepatuhan Pelaksanaan SPO Serah Terima Tugas Perawat/Bidan Antar Shift',
+            'heading' => 'Shift — Hasil',
+            'all_yes' => ['pagi', 'siang', 'malam'],
+            'replaces' => 'keterangan_sesuai_spo',
+        ],
+        'result:fall_risk_marking' => [
+            'indicator' => 'Kepatuhan Penandaan Risiko Pasien Jatuh',
+            'heading' => 'Penandaan Risiko Jatuh — Hasil',
+            'all_yes' => ['penandaan_risiko_jatuh'],
+        ],
+        'result:fall_risk_reassessment' => [
+            'indicator' => 'Kepatuhan Pengkajian Ulang Risiko Jatuh Pasien Rawat Inap',
+            'heading' => 'Pengkajian Risiko Jatuh — Hasil',
+            'all_yes' => ['screning_awal', 'screning_ulang'],
+        ],
+        'result:high_alert_double_check' => [
+            'indicator' => 'Kepatuhan SPO Double Check Sebelum Pemberian Obat High Alert Pada Pasien Ranap',
+            'heading' => 'SPO Double Check — Hasil',
+            'all_yes' => ['keterangan', 'keterangan_2'],
+        ],
+        'result:sbar' => [
+            'indicator' => 'Kepatuhan System SBAR Dalam Regulasi Penerimaan Informasi',
+            'heading' => 'SBAR — Hasil',
+            'all_filled' => ['nama_pemberi_informasi', 'nama_penerima_informasi', 'keterangan_informasi'],
+        ],
+        'result:visite_24h' => [
+            'indicator' => 'Kepatuhan Visite Dokter Spesialis 1x24 Jam Terhadap Pasien Rawat Inap',
+            'heading' => 'Visite 1x24 Jam — Hasil',
+            'within' => ['jam_pasien_masuk_rawat_inap', 'jam_visite_dokter_spesialis'],
+            'hours' => 24,
+            'replaces' => 'tercapai',
+        ],
+        'result:ppe' => [
+            'form_type' => ObservationForms::PPE,
+            'heading' => 'Jenis APD yang Digunakan — Hasil',
+            'all_yes' => ['mask', 'gloves', 'gown', 'cap', 'closed_footwear'],
+        ],
+        'result:specialist_visit' => [
+            'form_type' => ObservationForms::SPECIALIST_VISIT,
+            'heading' => 'Tepat Waktu — Hasil',
+            'all_yes' => ['tepat_waktu'],
+        ],
+        'result:simgos_inpatient' => [
+            'indicator' => 'Kelengkapan Pengisian SIMGOS Bagi Setiap Pasien Rawat Inap',
+            'heading' => 'Kelengkapan SIMGOS — Hasil',
+            'all_yes' => ['ttl', 'nama_penanggung_jawab_pasien', 'no_telp_penanggug_jawab_pasien', 'alamat_penanggung_jawab_pasien'],
+        ],
+        // Hide-only, on user request (2026-12-07): no Tercapai column for VAS for now.
+        // shortcut: was "Tercapai when VAS Akhir < VAS Awal"; re-add a rule when the user decides.
+        'result:vas' => [
+            'indicator' => 'Angka Penurunan VAS Terhadap Pasien Yang Mendapatkan Fisioterapi Di Unit Rehabilitasi Medik',
+            'replaces' => 'keterangan',
+        ],
+    ];
+
+    /** @var array<string, string> field key (or result key) => column heading */
     private array $columns = [];
+
+    /** @var array<string, array<string, mixed>> result key => rule, the RESULTS that apply here */
+    private array $results = [];
 
     public function __construct(public readonly Indicator $indicator)
     {
@@ -46,6 +178,72 @@ class ObservationReport
         if (($officer = $this->officerKey()) !== null) {
             $this->columns = [$officer => $this->columns[$officer]] + $this->columns;
         }
+
+        foreach (self::RESULTS as $key => $result) {
+            $applies = isset($result['form_type'])
+                ? $result['form_type'] === $indicator->form_type
+                : $result['indicator'] === $indicator->name;
+
+            $fields = $result['all_yes'] ?? $result['all_filled'] ?? $result['within'] ?? [];
+
+            if (! $applies || array_diff($fields, array_keys($this->columns)) !== []) {
+                continue;
+            }
+
+            unset($this->columns[$result['replaces'] ?? '']);
+
+            if ($fields === []) {
+                continue; // hide-only rule
+            }
+            $keys = array_keys($this->columns);
+            $at = max(array_map(fn (string $field) => array_search($field, $keys, true), $fields)) + 1;
+            $this->columns = array_slice($this->columns, 0, $at, true) + [$key => $result['heading']] + array_slice($this->columns, $at, null, true);
+            $this->results[$key] = $result;
+        }
+    }
+
+    private function isResult(string $key): bool
+    {
+        return isset($this->results[$key]);
+    }
+
+    /**
+     * Tercapai / Tidak Tercapai for a result column. An all_yes rule gives
+     * null while a listed field is unanswered; for an all_filled rule an
+     * unanswered field is the step not done.
+     *
+     * @param  array<string, array{field: IndicatorField, raw: mixed}>  $answers
+     */
+    private function result(string $key, array $answers): ?string
+    {
+        $rule = $this->results[$key];
+
+        if (isset($rule['within'])) {
+            // A visit before admission is not a visit within the window.
+            try {
+                [$from, $to] = array_map(fn (string $field) => filled($answers[$field]['raw'] ?? null) ? Carbon::parse($answers[$field]['raw']) : null, $rule['within']);
+            } catch (Throwable) {
+                return null;
+            }
+
+            return ! $from || ! $to ? null
+                : ($to->gte($from) && $to->lte($from->copy()->addHours($rule['hours'])) ? self::ACHIEVED : self::NOT_ACHIEVED);
+        }
+
+        $marks = array_map(
+            fn (string $field) => isset($answers[$field]) ? self::display($answers[$field]['field'], $answers[$field]['raw']) : null,
+            $rule['all_yes'] ?? $rule['all_filled'],
+        );
+
+        if (isset($rule['all_filled'])) {
+            return array_intersect($marks, [null, '-']) === [] ? self::ACHIEVED : self::NOT_ACHIEVED;
+        }
+
+        return match (true) {
+            in_array(self::NO, $marks, true) => self::NOT_ACHIEVED,
+            in_array(self::YES, $marks, true) && count(array_unique($marks)) === 1 => self::ACHIEVED,
+            default => null,
+        };
     }
 
     /** Field keys and label start that name the observed officer. */
@@ -97,10 +295,34 @@ class ObservationReport
             $observation->unit?->name ?? '-',
             $observation->submitterName(),
             ...array_map(
-                fn (string $key) => isset($answers[$key]) ? ObservationAnswers::format($answers[$key]['field'], $answers[$key]['raw']) : '-',
+                fn (string $key) => match (true) {
+                    isset($answers[$key]) => self::display($answers[$key]['field'], $answers[$key]['raw']),
+                    $this->isResult($key) => $this->result($key, $answers) ?? '-',
+                    default => '-',
+                },
                 array_keys($this->columns),
             ),
         ];
+    }
+
+    /**
+     * An answer as the report shows it: Ya/Tidak as a check or cross mark,
+     * everything else as ObservationAnswers::format() gives it.
+     */
+    public static function display(IndicatorField $field, mixed $raw): string
+    {
+        $text = ObservationAnswers::format($field, $raw);
+
+        if ($field->type !== IndicatorField::TYPE_YES_NO && ! in_array($field->type, [IndicatorField::TYPE_SELECT, IndicatorField::TYPE_RADIO], true)) {
+            return $text;
+        }
+
+        return match (mb_strtolower($text)) {
+            // "√" was the only (tick) option of older forms, meaning Ya.
+            'ya', '√' => self::YES,
+            'tidak' => self::NO,
+            default => $text,
+        };
     }
 
     /**
@@ -120,7 +342,11 @@ class ObservationReport
             XlsxSheet::cell($observation->unit?->name),
             XlsxSheet::cell($observation->submitterName()),
             ...array_map(
-                fn (string $key) => isset($answers[$key]) ? self::typedCell($answers[$key]['field'], $answers[$key]['raw']) : XlsxSheet::cell(null),
+                fn (string $key) => match (true) {
+                    isset($answers[$key]) => self::typedCell($answers[$key]['field'], $answers[$key]['raw']),
+                    $this->isResult($key) => XlsxSheet::cell($this->result($key, $answers)),
+                    default => XlsxSheet::cell(null),
+                },
                 array_keys($this->columns),
             ),
         ];
@@ -172,8 +398,8 @@ class ObservationReport
             IndicatorField::TYPE_TIME => ($time = self::parse((string) $raw, ['H:i', 'H:i:s']))
                 ? XlsxSheet::cell(($time->hour * 3600 + $time->minute * 60 + $time->second) / 86400, 'time')
                 : XlsxSheet::cell((string) $raw),
-            // Ya/Tidak and choices exactly as the form showed them.
-            default => XlsxSheet::cell(ObservationAnswers::format($field, $raw)),
+            // Choices as the form showed them; Ya/Tidak as ✓/✗.
+            default => XlsxSheet::cell(self::display($field, $raw)),
         };
     }
 

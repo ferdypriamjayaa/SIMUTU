@@ -176,8 +176,11 @@
                                             'text-gray-500 dark:text-slate-400' => $loop->index === 0,
                                             'font-medium text-navy-900 dark:text-slate-100' => $loop->index === 1,
                                         ])>
-                                            @if ($loop->index >= 4 && ($cell === 'Ya' || $cell === 'Tidak'))
-                                                <x-badge :color="$cell === 'Ya' ? 'green' : 'red'">{{ $cell }}</x-badge>
+                                            @if ($loop->index >= 4 && ($cell === \App\Support\ObservationReport::YES || $cell === \App\Support\ObservationReport::NO))
+                                                @php($yes = $cell === \App\Support\ObservationReport::YES)
+                                                <x-badge :color="$yes ? 'green' : 'red'" title="{{ $yes ? 'Ya' : 'Tidak' }}" aria-label="{{ $yes ? 'Ya' : 'Tidak' }}">{{ $cell }}</x-badge>
+                                            @elseif ($loop->index >= 4 && ($cell === \App\Support\ObservationReport::ACHIEVED || $cell === \App\Support\ObservationReport::NOT_ACHIEVED))
+                                                <x-badge :color="$cell === \App\Support\ObservationReport::ACHIEVED ? 'green' : 'red'" dot>{{ $cell }}</x-badge>
                                             @else
                                                 <span class="cell-text">{{ $cell }}</span>
                                             @endif
