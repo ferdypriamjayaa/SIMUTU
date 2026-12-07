@@ -60,6 +60,18 @@ class XlsxSheet
     /** @var list<array{ref: string, location: string, display: string}> */
     private array $links = [];
 
+    /** @var array<int, string> column number => style of cells typed in later */
+    private array $columnStyles = [];
+
+    /** @var list<array{range: string, formula: string, strict: bool, message: string}> */
+    private array $validations = [];
+
+    /** @var list<string> merged ranges, e.g. A1:H1 */
+    private array $merges = [];
+
+    /** visible | hidden | veryHidden (only unhidden through VBA) */
+    private string $state = 'visible';
+
     public function __construct(public readonly string $name) {}
 
     /**
@@ -127,6 +139,39 @@ class XlsxSheet
     public function setWidth(int $column, float $width): void
     {
         $this->fixedWidths[$column] = $width;
+    }
+
+    /** Number format of cells typed into the column later, e.g. text so "007" keeps its zeros. */
+    public function setColumnStyle(int $column, string $style): void
+    {
+        self::cell(null, $style);
+        $this->columnStyles[$column] = $style;
+    }
+
+    /**
+     * Dropdown on a range (e.g. "B2:B1001"). $formula is a quoted list
+     * ("\"Ya,Tidak\"") or a range of another sheet. Strict rejects anything
+     * else; otherwise Excel only warns and keeps what was typed.
+     */
+    public function listValidation(string $range, string $formula, bool $strict, string $message): void
+    {
+        $this->validations[] = ['range' => $range, 'formula' => $formula, 'strict' => $strict, 'message' => $message];
+    }
+
+    /** Show a range as one cell, e.g. a title across the table ("A1:H1"). */
+    public function merge(string $range): void
+    {
+        $this->merges[] = $range;
+    }
+
+    public function hide(bool $veryHidden = false): void
+    {
+        $this->state = $veryHidden ? 'veryHidden' : 'hidden';
+    }
+
+    public function state(): string
+    {
+        return $this->state;
     }
 
     /** Keep the first $rows rows in view while scrolling. */
@@ -212,7 +257,16 @@ class XlsxSheet
         $widths = [];
         for ($column = 1; $column <= $this->columnCount; $column++) {
             $widths[$column] = $this->fixedWidths[$column] ?? min(self::MAX_WIDTH, max(self::MIN_WIDTH, ($this->widths[$column] ?? 0) + 2));
-            $columns .= '<col min="'.$column.'" max="'.$column.'" width="'.round($widths[$column], 2).'" customWidth="1"/>';
+            $style = isset($this->columnStyles[$column]) ? ' style="'.XlsxWorkbook::STYLES[$this->columnStyles[$column]].'"' : '';
+            $columns .= '<col min="'.$column.'" max="'.$column.'" width="'.round($widths[$column], 2).'"'.$style.' customWidth="1"/>';
+        }
+
+        $validations = '';
+        foreach ($this->validations as $validation) {
+            $validations .= '<dataValidation type="list" allowBlank="1" showErrorMessage="1"'
+                .($validation['strict'] ? '' : ' errorStyle="warning"')
+                .' errorTitle="Isian tidak ada di daftar" error="'.XlsxWorkbook::escape($validation['message']).'"'
+                .' sqref="'.$validation['range'].'"><formula1>'.XlsxWorkbook::escape($validation['formula']).'</formula1></dataValidation>';
         }
 
         $rows = '';
@@ -238,6 +292,8 @@ class XlsxSheet
             .($columns !== '' ? '<cols>'.$columns.'</cols>' : '')
             .'<sheetData>'.$rows.'</sheetData>'
             .($this->autoFilter ? '<autoFilter ref="'.$this->autoFilter.'"/>' : '')
+            .($this->merges !== [] ? '<mergeCells count="'.count($this->merges).'">'.implode('', array_map(fn (string $range) => '<mergeCell ref="'.$range.'"/>', $this->merges)).'</mergeCells>' : '')
+            .($validations !== '' ? '<dataValidations count="'.count($this->validations).'">'.$validations.'</dataValidations>' : '')
             .($links !== '' ? '<hyperlinks>'.$links.'</hyperlinks>' : '')
             .'<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>'
             .'<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>'

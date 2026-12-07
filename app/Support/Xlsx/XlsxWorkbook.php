@@ -32,10 +32,13 @@ class XlsxWorkbook
         'datetime_alt' => 15,
         'time_alt' => 16,
         'link_alt' => 17,
+        // App colours (import template): title on green, header on purple.
+        'title_band' => 18,
+        'header_brand' => 19,
     ];
 
     /** Styles that wrap long text, so their rows grow to fit it. */
-    public const WRAPPING = ['header', 'text', 'text_alt', 'label', 'link', 'link_alt'];
+    public const WRAPPING = ['header', 'header_brand', 'text', 'text_alt', 'label', 'link', 'link_alt'];
 
     /** Names Excel reserves for itself. */
     private const RESERVED_SHEET_NAMES = ['history'];
@@ -58,6 +61,17 @@ class XlsxWorkbook
         $this->sheets[] = $sheet;
 
         return $sheet;
+    }
+
+    public function sheet(string $name): ?XlsxSheet
+    {
+        foreach ($this->sheets as $sheet) {
+            if ($sheet->name === $name) {
+                return $sheet;
+            }
+        }
+
+        return null;
     }
 
     public static function sheetName(string $name): string
@@ -166,7 +180,8 @@ class XlsxWorkbook
         $printTitles = '';
 
         foreach ($this->sheets as $index => $sheet) {
-            $sheets .= '<sheet name="'.self::escape($sheet->name).'" sheetId="'.($index + 1).'" r:id="rId'.($index + 1).'"/>';
+            $state = $sheet->state() !== 'visible' ? ' state="'.$sheet->state().'"' : '';
+            $sheets .= '<sheet name="'.self::escape($sheet->name).'" sheetId="'.($index + 1).'"'.$state.' r:id="rId'.($index + 1).'"/>';
 
             if ($range = $sheet->autoFilterRange()) {
                 $names .= '<definedName name="_xlnm._FilterDatabase" localSheetId="'.$index.'" hidden="1">'
@@ -238,21 +253,26 @@ class XlsxWorkbook
             .'<numFmt numFmtId="165" formatCode="dd\-mm\-yyyy\ hh:mm"/>'
             .'<numFmt numFmtId="166" formatCode="hh:mm"/>'
             .'</numFmts>'
-            .'<fonts count="6">'
+            .'<fonts count="7">'
             .'<font><sz val="11"/><color rgb="FF172A46"/><name val="Calibri"/><family val="2"/></font>'
             .'<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>'
             .'<font><b/><sz val="14"/><color rgb="FF172A46"/><name val="Calibri"/><family val="2"/></font>'
             .'<font><sz val="10"/><color rgb="FF64748B"/><name val="Calibri"/><family val="2"/></font>'
             .'<font><b/><sz val="11"/><color rgb="FF172A46"/><name val="Calibri"/><family val="2"/></font>'
             .'<font><u/><sz val="11"/><color rgb="FF0563C1"/><name val="Calibri"/><family val="2"/></font>'
+            // 6: banner title, white bold 14pt
+            .'<font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>'
             .'</fonts>'
-            .'<fills count="5">'
+            .'<fills count="7">'
             .'<fill><patternFill patternType="none"/></fill>'
             .'<fill><patternFill patternType="gray125"/></fill>'
             .'<fill><patternFill patternType="solid"><fgColor rgb="FF172A46"/><bgColor indexed="64"/></patternFill></fill>'
             .'<fill><patternFill patternType="solid"><fgColor rgb="FFE8EEF6"/><bgColor indexed="64"/></patternFill></fill>'
             // band of alternating rows
             .'<fill><patternFill patternType="solid"><fgColor rgb="FFF4F7FB"/><bgColor indexed="64"/></patternFill></fill>'
+            // 5: app purple (brand-700), 6: app green (accent-600)
+            .'<fill><patternFill patternType="solid"><fgColor rgb="FF960082"/><bgColor indexed="64"/></patternFill></fill>'
+            .'<fill><patternFill patternType="solid"><fgColor rgb="FF228B3A"/><bgColor indexed="64"/></patternFill></fill>'
             .'</fills>'
             .'<borders count="2">'
             .'<border><left/><right/><top/><bottom/><diagonal/></border>'
@@ -260,7 +280,7 @@ class XlsxWorkbook
             .'<top style="thin"><color rgb="FFC2D1E6"/></top><bottom style="thin"><color rgb="FFC2D1E6"/></bottom><diagonal/></border>'
             .'</borders>'
             .'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            .'<cellXfs count="18">'
+            .'<cellXfs count="20">'
             // 0 default
             .'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
             // 1 header: navy, white bold, centred, wrapped
@@ -278,6 +298,9 @@ class XlsxWorkbook
             .'<xf numFmtId="0" fontId="3" fillId="0" borderId="0" applyFont="1" applyAlignment="1" xfId="0"><alignment vertical="top"/></xf>'
             // 12-17 text, number, date, date & time, time, link on the band
             .implode('', $data($band))
+            // 18 title on green, 19 header on purple
+            .'<xf numFmtId="0" fontId="6" fillId="6" '.$border.' applyFont="1" applyFill="1" applyAlignment="1" xfId="0">'.$wrap.'</xf>'
+            .'<xf numFmtId="0" fontId="1" fillId="5" '.$border.' applyFont="1" applyFill="1" applyAlignment="1" xfId="0">'.$wrap.'</xf>'
             .'</cellXfs>'
             .'<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
             .'</styleSheet>';

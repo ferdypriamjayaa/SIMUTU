@@ -1,5 +1,6 @@
 <x-app-layout title="Form Observasi Mutu">
     <x-slot name="actions">
+        <x-button variant="secondary" :href="route('observations.imports.index')" icon="list">Riwayat Import</x-button>
         <x-button variant="secondary" :href="route('observations.index')" icon="clipboard">Lihat Laporan</x-button>
     </x-slot>
 
@@ -148,6 +149,7 @@
                         <h2 id="observation-modal-title" class="mt-0.5 text-base font-bold leading-snug text-navy-900 dark:text-slate-100 sm:mt-1 sm:text-lg">{{ $indicator->name }}</h2>
                         <p class="mt-0.5 text-xs text-gray-500 dark:text-slate-400">{{ $unit?->name }} · Formulir versi {{ $version->version }}</p>
                     </div>
+                    <x-button variant="secondary" size="sm" icon="lucide-import" :href="route('observations.import', $indicator)" class="shrink-0">Import Excel</x-button>
                     <a href="{{ $closeUrl }}" x-on:click.prevent="close()" data-no-progress
                         class="-mr-1 rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300"
                         aria-label="Tutup formulir">

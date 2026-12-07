@@ -15,6 +15,7 @@ class Observation extends Model
         'indicator_form_version_id',
         'unit_id',
         'user_id',
+        'observation_import_id',
         'observation_date',
         'officer_name',
         'patient_name',
@@ -65,6 +66,12 @@ class Observation extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** The Excel upload it came from; null when entered through the form. */
+    public function import(): BelongsTo
+    {
+        return $this->belongsTo(ObservationImport::class, 'observation_import_id');
     }
 
     /**

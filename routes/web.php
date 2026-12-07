@@ -6,6 +6,7 @@ use App\Http\Controllers\IndicatorController;
 use App\Http\Controllers\IndicatorUnitMappingController;
 use App\Http\Controllers\JotformImportController;
 use App\Http\Controllers\ObservationController;
+use App\Http\Controllers\ObservationImportController;
 use App\Http\Controllers\ObservationLookupController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicSurveyController;
@@ -77,6 +78,32 @@ Route::middleware('auth')->group(function () {
     Route::get('/observations/export/{format}', [ObservationController::class, 'export'])
         ->whereIn('format', ['excel', 'pdf'])
         ->name('observations.export');
+
+    // Import from the Excel template; unit and author come from the account.
+    Route::get('/observations/indicator/{indicator}/import', [ObservationImportController::class, 'show'])
+        ->whereNumber('indicator')
+        ->name('observations.import');
+
+    Route::get('/observations/indicator/{indicator}/import/template', [ObservationImportController::class, 'template'])
+        ->whereNumber('indicator')
+        ->name('observations.import.template');
+
+    Route::post('/observations/indicator/{indicator}/import', [ObservationImportController::class, 'preview'])
+        ->whereNumber('indicator')
+        ->middleware('throttle:30,1')
+        ->name('observations.import.preview');
+
+    Route::post('/observations/indicator/{indicator}/import/{token}', [ObservationImportController::class, 'store'])
+        ->whereNumber('indicator')
+        ->whereUuid('token')
+        ->name('observations.import.store');
+
+    Route::get('/observations/imports', [ObservationImportController::class, 'index'])
+        ->name('observations.imports.index');
+
+    Route::delete('/observations/imports/{import}', [ObservationImportController::class, 'destroy'])
+        ->whereNumber('import')
+        ->name('observations.imports.destroy');
 
     Route::get('/observations/{observation}', [ObservationController::class, 'show'])
         ->whereNumber('observation')

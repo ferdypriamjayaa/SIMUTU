@@ -173,19 +173,8 @@ class ObservationController extends Controller
 
         $user = $request->user();
 
-        DB::transaction(function () use ($indicator, $version, $validated, $user) {
-            // unit_id comes from the account, never from the submitted form.
-            $observation = Observation::create([
-                'indicator_id' => $indicator->id,
-                'indicator_form_version_id' => $version->id,
-                'unit_id' => $user->activeUnit()->id,
-                'user_id' => $user->id,
-                'observation_date' => $validated['observation_date'],
-                ...ObservationAnswers::legacyAttributes($indicator, $version, $validated),
-            ]);
-
-            ObservationAnswers::sync($observation, $version, $validated);
-        });
+        // unit_id comes from the account, never from the submitted form.
+        DB::transaction(fn () => ObservationAnswers::record($indicator, $version, $user, $validated));
 
         // Back to the indicator list (modal closed, same category tab), ready for the next one.
         return redirect()

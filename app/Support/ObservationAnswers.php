@@ -6,6 +6,7 @@ use App\Models\Indicator;
 use App\Models\IndicatorField;
 use App\Models\IndicatorFormVersion;
 use App\Models\Observation;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Throwable;
@@ -290,6 +291,30 @@ class ObservationAnswers
             default:
                 return (string) $value;
         }
+    }
+
+    /**
+     * Create an observation from validated answers, on the account's own
+     * unit and name: unit and author never come from the submitted data.
+     * Call inside a transaction.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    public static function record(Indicator $indicator, IndicatorFormVersion $version, User $user, array $validated, ?int $importId = null): Observation
+    {
+        $observation = Observation::create([
+            'indicator_id' => $indicator->id,
+            'indicator_form_version_id' => $version->id,
+            'unit_id' => $user->activeUnit()->id,
+            'user_id' => $user->id,
+            'observation_import_id' => $importId,
+            'observation_date' => $validated['observation_date'],
+            ...self::legacyAttributes($indicator, $version, $validated),
+        ]);
+
+        self::sync($observation, $version, $validated);
+
+        return $observation;
     }
 
     /**
