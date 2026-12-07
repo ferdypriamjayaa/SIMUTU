@@ -9,6 +9,7 @@ import combobox from './combobox';
 import dialog from './dialog';
 import { lockScroll, unlockScroll } from './scroll-lock';
 import initConditionalFields from './conditional-fields';
+import initSurveyWizard from './survey-wizard';
 
 window.Alpine = Alpine;
 
@@ -24,6 +25,7 @@ Alpine.start();
 
 // After Alpine: the observation modal has been moved into <body> by now.
 initConditionalFields();
+initSurveyWizard();
 
 initHrisMapping();
 

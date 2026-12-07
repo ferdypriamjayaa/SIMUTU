@@ -77,6 +77,14 @@ return [
         'export_path' => env('JOTFORM_EXPORT_PATH', base_path('JOTFORM-EXPORT')),
     ],
 
+    /*
+    | Google review link offered on the patient survey thank-you page.
+    | Empty: no button is shown.
+    */
+    'google_review' => [
+        'url' => env('GOOGLE_REVIEW_URL'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

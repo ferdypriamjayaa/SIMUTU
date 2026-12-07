@@ -171,6 +171,22 @@ class PublicSurveyTest extends TestCase
             ->assertDontSee('081234567890')->assertDontSee('Pertahankan pelayanan');
     }
 
+    public function test_thank_you_page_offers_the_google_review_link_when_configured(): void
+    {
+        config(['services.google_review.url' => null]);
+        $this->withSession(['survey_sent' => true])->get('/survei-kepuasan-pasien')
+            ->assertOk()->assertSee('Isi survei lagi')->assertDontSee('data-google-review', false);
+
+        config(['services.google_review.url' => 'https://g.page/r/example/review']);
+        $this->withSession(['survey_sent' => true])->get('/survei-kepuasan-pasien')
+            ->assertSee('Beri ulasan di Google')
+            ->assertSee('href="https://g.page/r/example/review" target="_blank" rel="noopener"', false);
+
+        // Not on the form itself.
+        $this->flushSession();
+        $this->get('/survei-kepuasan-pasien')->assertDontSee('data-google-review', false);
+    }
+
     public function test_conditional_questions_follow_the_answers(): void
     {
         // "Pekerjaan lainnya" is required for LAINNYA only.
