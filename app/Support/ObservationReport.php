@@ -38,7 +38,7 @@ class ObservationReport
 
     /**
      * Result columns: "Tercapai" only when every listed yes/no field is
-     * answered Ya (`all_yes`) or every listed field is filled in
+     * answered Ya (`all_yes`; with `min_yes`, at least that many) or every listed field is filled in
      * (`all_filled`), or the second datetime is at most `hours` after the first
      * (`within`), placed right after the last of them. A rule applies to the
      * INM form type, or (forms without one) to the indicator of that name;
@@ -137,6 +137,7 @@ class ObservationReport
             'form_type' => ObservationForms::PPE,
             'heading' => 'Jenis APD yang Digunakan — Hasil',
             'all_yes' => ['mask', 'gloves', 'gown', 'cap', 'closed_footwear'],
+            'min_yes' => 2, // user rule (2026-12-08): any 2 of the 5 APD
         ],
         'result:specialist_visit' => [
             'form_type' => ObservationForms::SPECIALIST_VISIT,
@@ -237,6 +238,16 @@ class ObservationReport
 
         if (isset($rule['all_filled'])) {
             return array_intersect($marks, [null, '-']) === [] ? self::ACHIEVED : self::NOT_ACHIEVED;
+        }
+
+        if (isset($rule['min_yes'])) {
+            $yes = count(array_keys($marks, self::YES, true));
+
+            return match (true) {
+                $yes >= $rule['min_yes'] => self::ACHIEVED,
+                in_array(self::NO, $marks, true) || $yes > 0 => self::NOT_ACHIEVED,
+                default => null,
+            };
         }
 
         return match (true) {

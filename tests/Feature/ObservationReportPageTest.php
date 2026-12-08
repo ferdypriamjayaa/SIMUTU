@@ -452,18 +452,18 @@ class ObservationReportPageTest extends TestCase
         $this->assertSame(['Tercapai', 'Tercapai', 'Tidak Tercapai', 'Tidak Tercapai'], $rows->map(fn (Observation $o) => $layout->row($o->fresh(), 1)[$column])->all());
     }
 
-    public function test_ppe_is_achieved_only_when_all_five_are_ya(): void
+    public function test_ppe_is_achieved_when_at_least_two_are_ya(): void
     {
         $indicator = $this->inm[ObservationForms::PPE];
         $ppe = ['mask', 'gloves', 'gown', 'cap', 'closed_footwear'];
-        $rows = collect([['1', '1', '1', '1', '1'], ['1', '1', '0', '1', '1']])
+        $rows = collect([['1', '1', '1', '1', '1'], ['1', '0', '0', '1', '0'], ['0', '0', '1', '0', '0'], ['0', '0', '0', '0', '0']])
             ->map(fn (array $a) => $this->observe($indicator, $this->ns3a, '2026-11-10', array_combine($ppe, $a)));
 
         $layout = new ObservationReport($indicator->fresh());
         $column = array_search('Jenis APD yang Digunakan — Hasil', $layout->headings(), true);
 
         $this->assertSame('Jenis APD yang Digunakan — Alas Kaki Tertutup', $layout->headings()[$column - 1]);
-        $this->assertSame(['Tercapai', 'Tidak Tercapai'], $rows->map(fn (Observation $o) => $layout->row($o->fresh(), 1)[$column])->all());
+        $this->assertSame(['Tercapai', 'Tercapai', 'Tidak Tercapai', 'Tidak Tercapai'], $rows->map(fn (Observation $o) => $layout->row($o->fresh(), 1)[$column])->all());
     }
 
     public function test_specialist_visit_is_achieved_only_when_on_time(): void
