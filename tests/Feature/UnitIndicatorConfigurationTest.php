@@ -318,7 +318,7 @@ class UnitIndicatorConfigurationTest extends TestCase
         $sheets = $this->xlsxSheets($this->actingAs($admin)
             ->get(route('observations.export', ['format' => 'excel', 'indicator_id' => $fall->id, 'start_date' => now()->subMonth()->toDateString(), 'end_date' => now()->toDateString()]))
             ->streamedContent());
-        $this->assertContains('Pasien Historis', $this->xlsxValues($sheets[XlsxWorkbook::sheetName($fall->name)][6]));
+        $this->assertContains('Pasien Historis', $this->xlsxValues($sheets[XlsxWorkbook::sheetName($fall->name)][3]));
     }
 
     public function test_existing_observations_survive_full_reconfiguration(): void

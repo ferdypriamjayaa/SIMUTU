@@ -371,11 +371,11 @@ class ObservationTest extends TestCase
         $response->assertOk();
         $this->assertSame('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', $response->headers->get('Content-Type'));
         $sheet = $this->xlsxSheets($response->streamedContent())['Kepatuhan Identifikasi Pasien'];
-        $this->assertContains('Nama Pasien', $this->xlsxValues($sheet[5]));
-        $patients = array_map(fn (array $row) => $row['F']['value'], array_slice($sheet, 5, null, true));
+        $this->assertContains('Nama Pasien', $this->xlsxValues($sheet[2]));
+        $patients = array_map(fn (array $row) => $row['D']['value'], array_slice($sheet, 2, null, true));
         $this->assertSame(['Pasien Unit A', '=HYPERLINK("x")'], array_values($patients));
         // User text is stored as text: a spreadsheet never evaluates it as a formula.
-        $this->assertSame('text', $sheet[7]['F']['type']);
+        $this->assertSame('text', $sheet[4]['D']['type']);
 
         $filtered = $this->xlsxSheets($this->actingAs($user)->get(route('observations.export', [
             'format' => 'excel',

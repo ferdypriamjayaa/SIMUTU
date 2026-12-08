@@ -332,10 +332,10 @@ class DynamicObservationTest extends TestCase
         $sheets = $this->xlsxSheets($this->actingAs($picMutu)
             ->get(route('observations.export', ['format' => 'excel', 'indicator_id' => $this->indicator->id, 'start_date' => now()->subMonth()->toDateString(), 'end_date' => now()->toDateString()]))
             ->assertOk()->streamedContent());
-        $this->assertSame(['Ringkasan', XlsxWorkbook::sheetName($this->indicator->name)], array_keys($sheets));
+        $this->assertSame([XlsxWorkbook::sheetName($this->indicator->name)], array_keys($sheets));
         $sheet = $sheets[XlsxWorkbook::sheetName($this->indicator->name)];
-        $headings = $this->xlsxValues($sheet[5]);
-        $rows = array_values(array_filter($sheet, fn (int $row) => $row > 5, ARRAY_FILTER_USE_KEY));
+        $headings = $this->xlsxValues($sheet[2]);
+        $rows = array_values(array_filter($sheet, fn (int $row) => $row > 2, ARRAY_FILTER_USE_KEY));
 
         $this->assertCount(3, $rows);
         $this->assertContains('Supervisor', $headings);

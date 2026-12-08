@@ -27,8 +27,8 @@ class ObservationExportTest extends TestCase
 {
     use CreatesInmIndicators, ReadsXlsx, RefreshDatabase;
 
-    /** Header row of every indicator sheet (title, subtitle, blank above it). */
-    private const HEADER = 5;
+    /** Header row of the indicator sheet (the title band above it); data from row 3. */
+    private const HEADER = 2;
 
     /** Excel serial of 2026-11-10. */
     private const NOV_10 = 46336;
@@ -198,9 +198,11 @@ class ObservationExportTest extends TestCase
         $this->assertSame((string) strlen($bytes), $response->headers->get('Content-Length'));
 
         $parts = $this->xlsxParts($bytes);
-        foreach (['[Content_Types].xml', '_rels/.rels', 'xl/workbook.xml', 'xl/_rels/workbook.xml.rels', 'xl/styles.xml', 'xl/worksheets/sheet1.xml', 'xl/worksheets/sheet2.xml'] as $part) {
+        foreach (['[Content_Types].xml', '_rels/.rels', 'xl/workbook.xml', 'xl/_rels/workbook.xml.rels', 'xl/styles.xml', 'xl/worksheets/sheet1.xml'] as $part) {
             $this->assertArrayHasKey($part, $parts);
         }
+        // One sheet only: no "Ringkasan".
+        $this->assertArrayNotHasKey('xl/worksheets/sheet2.xml', $parts);
         $this->assertStringContainsString('spreadsheetml.sheet.main+xml', $parts['[Content_Types].xml']);
 
         // The temporary file is removed once sent.
@@ -218,11 +220,12 @@ class ObservationExportTest extends TestCase
         $unit = $this->workbook(['indicator_id' => $this->impUnit->id]);
 
         // Never more than the chosen indicator.
-        $this->assertSame(['Ringkasan', 'Kepatuhan Identifikasi Pasien'], array_keys($inm));
-        $this->assertSame(['Ringkasan', 'Kepatuhan Pengisian Rekam Medis'], array_keys($rs));
-        $this->assertSame(['Ringkasan', 'Kepatuhan Cuci Tangan Unit'], array_keys($unit));
+        $this->assertSame(['Kepatuhan Identifikasi Pasien'], array_keys($inm));
+        $this->assertSame(['Kepatuhan Pengisian Rekam Medis'], array_keys($rs));
+        $this->assertSame(['Kepatuhan Cuci Tangan Unit'], array_keys($unit));
 
-        $leading = ['No', 'Tanggal Observasi', 'Unit', 'Diinput Oleh'];
+        // No row number or author; the unit, since every unit is listed.
+        $leading = ['Tanggal Observasi', 'Unit'];
         $this->assertSame([
             ...$leading, 'Nama Petugas yang Diobservasi', 'Nama Pasien',
             'Aktivitas yang Diobservasi — Sebelum pemberian obat atau injeksi', 'Aktivitas yang Diobservasi — Sebelum tindakan atau prosedur',
@@ -245,28 +248,14 @@ class ObservationExportTest extends TestCase
 
         // Every answer in its own cell.
         $this->assertSame(
-            [1.0, (float) self::NOV_10, 'Rawat Inap NS3A', null, 'Taufik Hidayat', 'Norbayah', '✗', '✓', '✓', '✓', 'Tercapai', null],
-            array_replace($this->xlsxValues($inm['Kepatuhan Identifikasi Pasien'][6]), [3 => null]),
+            [(float) self::NOV_10, 'Rawat Inap NS3A', 'Taufik Hidayat', 'Norbayah', '✗', '✓', '✓', '✓', 'Tercapai', null],
+            $this->xlsxValues($inm['Kepatuhan Identifikasi Pasien'][3]),
         );
-        $this->assertSame([1.0, (float) (self::NOV_10 + 1), 'Instalasi Gawat Darurat', 'Perawat NS3A', '✓', 'Sesudah kontak pasien'],
-            $this->xlsxValues($unit['Kepatuhan Cuci Tangan Unit'][6]));
+        $this->assertSame([(float) (self::NOV_10 + 1), 'Instalasi Gawat Darurat', '✓', 'Sesudah kontak pasien'],
+            $this->xlsxValues($unit['Kepatuhan Cuci Tangan Unit'][3]));
 
-        // Summary: category, indicator, period, unit, counts, link to the data sheet.
-        $summary = $rs['Ringkasan'];
-        $this->assertSame('Laporan Observasi Mutu', $summary[1]['A']['value']);
-        $this->assertSame(['Kategori', 'Indikator Mutu Pelayanan Rumah Sakit (IMP RS)'], $this->xlsxValues($summary[4]));
-        $this->assertSame(['Indikator', 'Kepatuhan Pengisian Rekam Medis Lengkap'], $this->xlsxValues($summary[5]));
-        $this->assertSame(['Periode', '01-01-2026 s.d. 31-12-2026'], $this->xlsxValues($summary[6]));
-        $this->assertSame(['Unit', 'Semua unit'], $this->xlsxValues($summary[7]));
-        $this->assertSame(['Jumlah Observasi', 1.0], $this->xlsxValues($summary[8]));
-        $this->assertSame(['Unit Melapor', 1.0], $this->xlsxValues($summary[9]));
-        $this->assertStringContainsString('<hyperlink ref="B11" location="\'Kepatuhan Pengisian Rekam Medis\'!A1"',
-            $this->xlsxSheetXml($this->export(['indicator_id' => $this->impRs->id])->streamedContent(), 'Ringkasan')->asXML());
-
-        // Counts only: no achievement percentage anywhere.
-        $all = json_encode([$inm, $rs, $unit]);
-        $this->assertStringNotContainsString('%', $all);
-        $this->assertStringContainsString('Capaian indikator tidak dihitung', $all);
+        // No achievement percentage anywhere.
+        $this->assertStringNotContainsString('%', json_encode([$inm, $rs, $unit]));
     }
 
     public function test_answers_keep_their_type_and_the_label_shown_on_the_form(): void
@@ -287,34 +276,34 @@ class ObservationExportTest extends TestCase
         ]);
 
         $bytes = $this->export(['indicator_id' => $this->impRs->id])->streamedContent();
-        $row = $this->xlsxSheets($bytes)['Kepatuhan Pengisian Rekam Medis'][6];
+        $row = $this->xlsxSheets($bytes)['Kepatuhan Pengisian Rekam Medis'][3];
 
-        $this->assertSame(['text', 'Rina Mardiana'], [$row['E']['type'], $row['E']['value']]);
+        $this->assertSame(['text', 'Rina Mardiana'], [$row['C']['type'], $row['C']['value']]);
         // User text is stored as text, never as a formula.
-        $this->assertSame(['text', '=HYPERLINK("http://x","klik")'], [$row['F']['type'], $row['F']['value']]);
-        $this->assertStringNotContainsString('<f>', $this->xlsxParts($bytes)['xl/worksheets/sheet2.xml']);
+        $this->assertSame(['text', '=HYPERLINK("http://x","klik")'], [$row['D']['type'], $row['D']['value']]);
+        $this->assertStringNotContainsString('<f>', $this->xlsxParts($bytes)['xl/worksheets/sheet1.xml']);
 
-        $this->assertSame(['number', 12.0], [$row['G']['type'], $row['G']['value']]);
-        $this->assertSame(['number', 87.5], [$row['H']['type'], $row['H']['value']]);
+        $this->assertSame(['number', 12.0], [$row['E']['type'], $row['E']['value']]);
+        $this->assertSame(['number', 87.5], [$row['F']['type'], $row['F']['value']]);
 
         // Dates and times are real Excel values with a date/time format.
-        $this->assertSame([(float) self::NOV_10, XlsxWorkbook::STYLES['date']], [$row['I']['value'], $row['I']['style']]);
-        $this->assertEqualsWithDelta(14.5 / 24, $row['J']['value'], 1e-9);
-        $this->assertSame(XlsxWorkbook::STYLES['time'], $row['J']['style']);
-        $this->assertEqualsWithDelta(self::NOV_10 + 1 + (9.25 / 24), $row['K']['value'], 1e-9);
-        $this->assertSame(XlsxWorkbook::STYLES['datetime'], $row['K']['style']);
+        $this->assertSame([(float) self::NOV_10, XlsxWorkbook::STYLES['date']], [$row['G']['value'], $row['G']['style']]);
+        $this->assertEqualsWithDelta(14.5 / 24, $row['H']['value'], 1e-9);
+        $this->assertSame(XlsxWorkbook::STYLES['time'], $row['H']['style']);
+        $this->assertEqualsWithDelta(self::NOV_10 + 1 + (9.25 / 24), $row['I']['value'], 1e-9);
+        $this->assertSame(XlsxWorkbook::STYLES['datetime'], $row['I']['style']);
 
         // Choices as labelled on the form; Ya/Tidak as ✓/✗.
-        $this->assertSame('ICU', $row['L']['value']);
-        $this->assertSame('Malam', $row['M']['value']);
-        $this->assertSame('Resume Medis, Informed Consent', $row['N']['value']);
-        $this->assertSame('✗', $row['O']['value']);
-        $this->assertSame("Baris satu\nBaris dua", $row['P']['value']);
+        $this->assertSame('ICU', $row['J']['value']);
+        $this->assertSame('Malam', $row['K']['value']);
+        $this->assertSame('Resume Medis, Informed Consent', $row['L']['value']);
+        $this->assertSame('✗', $row['M']['value']);
+        $this->assertSame("Baris satu\nBaris dua", $row['N']['value']);
         // No form version column: the last answer is the last column.
-        $this->assertArrayNotHasKey('Q', $row);
+        $this->assertArrayNotHasKey('O', $row);
 
         // The observation date column is a date too.
-        $this->assertSame([(float) self::NOV_10, XlsxWorkbook::STYLES['date']], [$row['B']['value'], $row['B']['style']]);
+        $this->assertSame([(float) self::NOV_10, XlsxWorkbook::STYLES['date']], [$row['A']['value'], $row['A']['style']]);
     }
 
     public function test_indicators_with_different_numbers_of_fields_keep_answers_in_their_columns(): void
@@ -333,10 +322,10 @@ class ObservationExportTest extends TestCase
 
         // One observation per row, by date; every row as wide as the header.
         $this->assertCount(2, $rs);
-        $this->assertSame(['Pertama', 0.0, null, 'akhir'], [$rs[0]['E']['value'], $rs[0]['G']['value'], $rs[0]['O']['value'], $rs[0]['P']['value']]);
-        $this->assertSame(['Kedua', null, '✓', null], [$rs[1]['E']['value'], $rs[1]['G']['value'], $rs[1]['O']['value'], $rs[1]['P']['value']]);
+        $this->assertSame(['Pertama', 0.0, null, 'akhir'], [$rs[0]['C']['value'], $rs[0]['E']['value'], $rs[0]['M']['value'], $rs[0]['N']['value']]);
+        $this->assertSame(['Kedua', null, '✓', null], [$rs[1]['C']['value'], $rs[1]['E']['value'], $rs[1]['M']['value'], $rs[1]['N']['value']]);
         $this->assertCount(count($rsSheet[self::HEADER]), $rs[0]);
-        $this->assertSame([null, 'Sebelum kontak pasien'], array_slice($this->xlsxValues($unit[0]), 4));
+        $this->assertSame([null, 'Sebelum kontak pasien'], array_slice($this->xlsxValues($unit[0]), 2));
     }
 
     public function test_historical_observations_follow_the_form_they_were_recorded_on(): void
@@ -361,10 +350,10 @@ class ObservationExportTest extends TestCase
         $sheet = $this->workbook(['indicator_id' => $indicator->id])['Kepatuhan Berubah Formulir'];
 
         // Newest version's order and labels, then fields only older versions had.
-        $this->assertSame(['Kolom B', 'Kolom C', 'Kolom A'], array_slice($this->xlsxValues($sheet[self::HEADER]), 4));
+        $this->assertSame(['Kolom B', 'Kolom C', 'Kolom A'], array_slice($this->xlsxValues($sheet[self::HEADER]), 2));
         // Each answer is labelled by the version it was recorded on.
-        $this->assertSame(['Pilihan X lama', null, 'lama'], array_slice($this->xlsxValues($sheet[6]), 4));
-        $this->assertSame(['Pilihan X baru', '✓', null], array_slice($this->xlsxValues($sheet[7]), 4));
+        $this->assertSame(['Pilihan X lama', null, 'lama'], array_slice($this->xlsxValues($sheet[3]), 2));
+        $this->assertSame(['Pilihan X baru', '✓', null], array_slice($this->xlsxValues($sheet[4]), 2));
     }
 
     public function test_records_from_before_form_versions_are_exported(): void
@@ -382,9 +371,9 @@ class ObservationExportTest extends TestCase
             'birth_date_verified' => true,
         ]);
 
-        $row = $this->workbook()['Kepatuhan Identifikasi Pasien'][6];
+        $row = $this->workbook()['Kepatuhan Identifikasi Pasien'][3];
 
-        $this->assertSame(['Petugas Lama', 'Pasien Lama', '✓', '✗', '✓', '✓', 'Tercapai', null], array_slice($this->xlsxValues($row), 4));
+        $this->assertSame(['Petugas Lama', 'Pasien Lama', '✓', '✗', '✓', '✓', 'Tercapai', null], array_slice($this->xlsxValues($row), 2));
         $this->assertNull($legacy->fresh()->indicator_form_version_id);
     }
 
@@ -395,27 +384,26 @@ class ObservationExportTest extends TestCase
         $this->submitIdentification($this->igd, '2026-11-10', ['patient_name' => 'Pasien IGD']);
         $this->observe($this->impUnit, $this->impUnit->formVersions()->first(), $this->ns3a, '2026-11-10', ['patuh' => '1']);
 
-        $patients = fn (array $sheets) => array_map(fn (array $row) => $row['F']['value'], $this->rowsAfterHeader($sheets['Kepatuhan Identifikasi Pasien'] ?? []));
+        $patients = fn (array $sheets, string $column = 'D') => array_map(fn (array $row) => $row[$column]['value'], $this->rowsAfterHeader($sheets['Kepatuhan Identifikasi Pasien'] ?? []));
 
         // Every unit: the same indicator's observations of all units, nothing of other indicators.
         $all = $this->workbook(['unit_id' => 'semua']);
         $this->assertSame(['Pasien Awal NS3A', 'Pasien Tengah NS3A', 'Pasien IGD'], $patients($all));
-        $this->assertSame(['Ringkasan', 'Kepatuhan Identifikasi Pasien'], array_keys($all));
-        $this->assertSame(['Unit Melapor', 2.0], $this->xlsxValues($all['Ringkasan'][9]));
+        $this->assertSame(['Kepatuhan Identifikasi Pasien'], array_keys($all));
+        $this->assertSame(['Rawat Inap NS3A', 'Rawat Inap NS3A', 'Instalasi Gawat Darurat'], $patients($all, 'B'));
 
         $byDate = $this->workbook(['start_date' => '2026-11-05', 'end_date' => '2026-11-30']);
         $this->assertSame(['Pasien Tengah NS3A', 'Pasien IGD'], $patients($byDate));
-        $this->assertStringContainsString('Periode: 05-11-2026 s.d. 30-11-2026', $byDate['Kepatuhan Identifikasi Pasien'][3]['A']['value']);
 
+        // One unit: no Unit column, so the answers start one column earlier.
         $byUnit = $this->workbook(['unit_id' => $this->ns3a->id]);
-        $this->assertSame(['Pasien Awal NS3A', 'Pasien Tengah NS3A'], $patients($byUnit));
-        $this->assertSame(['Unit', 'Rawat Inap NS3A'], $this->xlsxValues($byUnit['Ringkasan'][7]));
-        $this->assertSame(['Unit Melapor', 1.0], $this->xlsxValues($byUnit['Ringkasan'][9]));
+        $this->assertSame(['Tanggal Observasi', 'Nama Petugas yang Diobservasi'], array_slice($this->xlsxValues($byUnit['Kepatuhan Identifikasi Pasien'][self::HEADER]), 0, 2));
+        $this->assertSame(['Pasien Awal NS3A', 'Pasien Tengah NS3A'], $patients($byUnit, 'C'));
 
         // A filter without matches still yields a valid workbook with the indicator's columns.
         $empty = $this->workbook(['indicator_id' => $this->impRs->id, 'start_date' => '2026-12-01']);
-        $this->assertSame('Nama Petugas', $empty['Kepatuhan Pengisian Rekam Medis'][self::HEADER]['E']['value']);
-        $this->assertSame('Tidak ada data observasi pada filter ini.', $empty['Kepatuhan Pengisian Rekam Medis'][6]['A']['value']);
+        $this->assertSame('Nama Petugas', $empty['Kepatuhan Pengisian Rekam Medis'][self::HEADER]['C']['value']);
+        $this->assertSame('Tidak ada data observasi pada filter ini.', $empty['Kepatuhan Pengisian Rekam Medis'][3]['A']['value']);
     }
 
     public function test_export_requires_one_valid_indicator_and_a_period(): void
@@ -457,42 +445,40 @@ class ObservationExportTest extends TestCase
         $sheet = $this->xlsxSheetXml($bytes, 'Kepatuhan Identifikasi Pasien');
         $rows = $this->xlsxSheets($bytes)['Kepatuhan Identifikasi Pasien'];
 
-        // Bold, coloured header with borders on every heading cell.
+        // Like the hospital's sheets: the name on a green band across the table, headings on purple.
+        $this->assertSame('Kepatuhan Identifikasi Pasien', $rows[1]['A']['value']);
+        $this->assertSame(XlsxWorkbook::STYLES['title_band'], $rows[1]['A']['style']);
+        $this->assertSame('A1:J1', (string) $sheet->mergeCells->mergeCell['ref']);
         foreach ($rows[self::HEADER] as $cell) {
-            $this->assertSame(XlsxWorkbook::STYLES['header'], $cell['style']);
+            $this->assertSame(XlsxWorkbook::STYLES['header_brand'], $cell['style']);
         }
         $styles = $this->xlsxParts($bytes)['xl/styles.xml'];
-        $this->assertStringContainsString('<font><b/><sz val="11"/><color rgb="FFFFFFFF"/>', $styles);
-        $this->assertStringContainsString('<fgColor rgb="FF172A46"/>', $styles);
+        $this->assertStringContainsString('<fgColor rgb="FF228B3A"/>', $styles);
+        $this->assertStringContainsString('<fgColor rgb="FF960082"/>', $styles);
         $this->assertStringContainsString('<left style="thin">', $styles);
 
         // Frozen header, auto filter over the data, widths for every column.
         $this->assertSame('frozen', (string) $sheet->sheetViews->sheetView->pane['state']);
-        $this->assertSame('A6', (string) $sheet->sheetViews->sheetView->pane['topLeftCell']);
-        $this->assertSame('A5:L7', (string) $sheet->autoFilter['ref']);
-        $this->assertCount(12, $sheet->cols->col);
+        $this->assertSame('A3', (string) $sheet->sheetViews->sheetView->pane['topLeftCell']);
+        $this->assertSame('A2:J4', (string) $sheet->autoFilter['ref']);
+        $this->assertCount(10, $sheet->cols->col);
         foreach ($sheet->cols->col as $col) {
             $this->assertGreaterThanOrEqual(6, (float) $col['width']);
             $this->assertLessThanOrEqual(60, (float) $col['width']);
         }
         $definedNames = (new \SimpleXMLElement($this->xlsxParts($bytes)['xl/workbook.xml']))->definedNames->definedName;
         $filterNames = array_values(array_filter(iterator_to_array($definedNames, false), fn ($name) => (string) $name['name'] === '_xlnm._FilterDatabase'));
-        $this->assertSame(["'Kepatuhan Identifikasi Pasien'!\$A\$5:\$L\$7"], array_map('strval', $filterNames));
-
-        // Title block: indicator, category, period and unit on their own rows.
-        $this->assertSame('Kepatuhan Identifikasi Pasien', $rows[1]['A']['value']);
-        $this->assertStringStartsWith('Kategori: Indikator Nasional Mutu', $rows[2]['A']['value']);
-        $this->assertSame('Periode: 01-01-2026 s.d. 31-12-2026     Unit: Semua unit', $rows[3]['A']['value']);
+        $this->assertSame(["'Kepatuhan Identifikasi Pasien'!\$A\$2:\$J\$4"], array_map('strval', $filterNames));
 
         // Alternating rows: the second observation sits on the shaded band.
-        $this->assertSame(XlsxWorkbook::STYLES['date'], $rows[6]['B']['style']);
-        $this->assertSame(XlsxWorkbook::STYLES['date_alt'], $rows[7]['B']['style']);
-        $this->assertSame(XlsxWorkbook::STYLES['number_alt'], $rows[7]['A']['style']);
+        $this->assertSame(XlsxWorkbook::STYLES['date'], $rows[3]['A']['style']);
+        $this->assertSame(XlsxWorkbook::STYLES['date_alt'], $rows[4]['A']['style']);
+        $this->assertSame(XlsxWorkbook::STYLES['text_alt'], $rows[4]['B']['style']);
         $this->assertStringContainsString('<fgColor rgb="FFF4F7FB"/>', $styles);
         $this->assertStringContainsString('<alignment horizontal="center" vertical="center" wrapText="1"/>', $styles);
 
         // Header row tall enough for wrapped labels; print setup for paper.
-        $header = $sheet->xpath('//*[local-name()="row"][@r="5"]')[0];
+        $header = $sheet->xpath('//*[local-name()="row"][@r="2"]')[0];
         $this->assertSame('1', (string) $header['customHeight']);
         $this->assertGreaterThan(15, (float) $header['ht']);
         $this->assertSame('0', (string) $sheet->sheetViews->sheetView['showGridLines']);
@@ -502,7 +488,7 @@ class ObservationExportTest extends TestCase
             iterator_to_array($definedNames, false),
             fn ($name) => (string) $name['name'] === '_xlnm.Print_Titles',
         ));
-        $this->assertSame("'Kepatuhan Identifikasi Pasien'!\$1:\$5", (string) $printTitles[0]);
+        $this->assertSame("'Kepatuhan Identifikasi Pasien'!\$1:\$2", (string) $printTitles[0]);
     }
 
     public function test_sheet_name_respects_excel_limits(): void
@@ -513,12 +499,11 @@ class ObservationExportTest extends TestCase
 
         $sheets = $this->workbook(['indicator_id' => $indicator->id]);
 
-        $this->assertSame(['Ringkasan', 'Kepatuhan Visite Dokter Spesial'], array_keys($sheets));
-        $this->assertLessThanOrEqual(31, mb_strlen(array_keys($sheets)[1]));
+        $this->assertSame(['Kepatuhan Visite Dokter Spesial'], array_keys($sheets));
+        $this->assertLessThanOrEqual(31, mb_strlen(array_keys($sheets)[0]));
 
-        // The full name stays in the sheet title and the summary.
+        // The full name stays in the sheet title.
         $this->assertSame($indicator->name, $sheets['Kepatuhan Visite Dokter Spesial'][1]['A']['value']);
-        $this->assertSame($indicator->name, $sheets['Ringkasan'][5]['B']['value']);
     }
 
     public function test_pdf_has_one_table_for_the_chosen_indicator_without_a_detail_column(): void
