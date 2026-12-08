@@ -27,7 +27,9 @@
                 <h1 class="text-xl font-bold leading-tight text-navy-900 dark:text-slate-100 sm:text-2xl">Survei Kepuasan Pasien</h1>
             </div>
 
-            <section class="card space-y-5 px-4 py-5 sm:space-y-6 sm:px-6 sm:py-6">
+            {{-- Room for the tallest usual question (6 options), so Kembali/Lanjut stay put between steps;
+                 capped by the screen height so they stay on screen on short phones. --}}
+            <section class="card min-h-[min(32rem,calc(100svh_-_16rem))] space-y-5 px-4 py-5 sm:space-y-6 sm:px-6 sm:py-6">
                 <x-flash />
 
                 {{-- One question per step (resources/js/survey-wizard.js); without JavaScript the whole form shows. --}}
