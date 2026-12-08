@@ -88,6 +88,11 @@ class PublicSurveyController extends Controller
             ObservationAnswers::sync($observation, $survey->version, $validated);
         });
 
+        // Every respondent, whatever their answers: Google forbids sending only satisfied patients.
+        if ($reviewUrl = config('services.google_review.url')) {
+            return redirect()->away($reviewUrl);
+        }
+
         return redirect()->route('survey.show')
             ->with('survey_sent', true)
             ->with('success', 'Terima kasih, survei Anda berhasil terkirim.');

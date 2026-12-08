@@ -11,14 +11,6 @@
             </span>
             <h1 class="mt-4 text-xl font-bold text-navy-900 dark:text-slate-100">Terima kasih</h1>
             <p class="mt-1.5 text-sm text-gray-600 dark:text-slate-300">Survei Anda berhasil terkirim.</p>
-            @if ($reviewUrl = config('services.google_review.url'))
-                {{-- Offered to every respondent, whatever their answers: Google forbids asking only satisfied patients. --}}
-                <p class="mt-6 text-sm text-gray-600 dark:text-slate-300">Bantu pasien lain dengan membagikan pengalaman Anda di Google.</p>
-                <a href="{{ $reviewUrl }}" target="_blank" rel="noopener" class="btn btn-primary mt-3 w-full sm:w-auto" data-google-review>Beri ulasan di Google</a>
-            @endif
-            <div class="mt-3 {{ $reviewUrl ? '' : 'pt-3' }}">
-                <a href="{{ route('survey.show') }}" class="btn btn-secondary w-full sm:w-auto">Isi survei lagi</a>
-            </div>
         </section>
     @else
         <form method="POST" action="{{ route('survey.store') }}" class="space-y-5" data-survey-form>

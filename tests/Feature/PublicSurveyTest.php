@@ -138,6 +138,7 @@ class PublicSurveyTest extends TestCase
     #[DataProvider('services')]
     public function test_every_service_is_submitted_and_stored_for_humas_without_a_user(string $service, array $spec): void
     {
+        config(['services.google_review.url' => null]); // no review link: the thank-you page is shown
         $own = $this->branch($spec);
         $others = [];
         foreach (self::services() as [$other, $otherSpec]) {
@@ -167,24 +168,19 @@ class PublicSurveyTest extends TestCase
         $this->assertSame('081234567890', $stored[$this->key('50')]);
 
         // A thank-you, with nothing of the answers shown back.
-        $this->get('/survei-kepuasan-pasien')->assertSee('Terima kasih')->assertSee('Isi survei lagi')
+        $this->get('/survei-kepuasan-pasien')->assertSee('Terima kasih')->assertDontSee('Isi survei lagi')
             ->assertDontSee('081234567890')->assertDontSee('Pertahankan pelayanan');
     }
 
-    public function test_thank_you_page_offers_the_google_review_link_when_configured(): void
+    public function test_submitting_goes_straight_to_the_google_review_when_configured(): void
     {
-        config(['services.google_review.url' => null]);
-        $this->withSession(['survey_sent' => true])->get('/survei-kepuasan-pasien')
-            ->assertOk()->assertSee('Isi survei lagi')->assertDontSee('data-google-review', false);
-
         config(['services.google_review.url' => 'https://g.page/r/example/review']);
-        $this->withSession(['survey_sent' => true])->get('/survei-kepuasan-pasien')
-            ->assertSee('Beri ulasan di Google')
-            ->assertSee('href="https://g.page/r/example/review" target="_blank" rel="noopener"', false);
+        [$service, $spec] = array_values(self::services())[0];
 
-        // Not on the form itself.
-        $this->flushSession();
-        $this->get('/survei-kepuasan-pasien')->assertDontSee('data-google-review', false);
+        $this->post('/survei-kepuasan-pasien', [...$this->common(), $this->key('6') => $this->option('6', $service), ...$this->branch($spec)])
+            ->assertRedirect('https://g.page/r/example/review')->assertSessionHasNoErrors();
+
+        $this->assertSame(1, Observation::count());
     }
 
     public function test_conditional_questions_follow_the_answers(): void
