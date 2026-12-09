@@ -157,8 +157,27 @@ class ObservationReport
         ],
     ];
 
+    /**
+     * Choice questions the report shows as a score, by indicator name: the
+     * chosen option's place in the list (options run worst to best), so 1–4.
+     * The form itself still shows the option labels.
+     */
+    private const SCORED = [
+        // shortcut: matched by indicator name, so renaming the indicator shows the labels again.
+        'Survei Kepuasan Pasien' => [
+            'nilai_persyaratan', 'nilai_prosedur', 'nilai_kecepatan', 'nilai_biaya', 'nilai_produk',
+            'nilai_kompetensi', 'nilai_perilaku', 'nilai_sarana', 'nilai_pengaduan',
+        ],
+    ];
+
     /** @var array<string, string> field key (or result key) => column heading */
     private array $columns = [];
+
+    /** Column key of the sum of the SCORED answers. */
+    private const TOTAL = 'score:total';
+
+    /** @var list<string> field keys shown as a score (SCORED) */
+    private array $scored = [];
 
     /** @var array<string, array<string, mixed>> result key => rule, the RESULTS that apply here */
     private array $results = [];
@@ -173,6 +192,16 @@ class ObservationReport
             foreach ($version->activeFields() as $field) {
                 $this->columns[$field->key] ??= self::heading($field);
             }
+        }
+
+        $this->scored = array_values(array_intersect(self::SCORED[$indicator->name] ?? [], array_keys($this->columns)));
+        foreach ($this->scored as $key) {
+            $this->columns[$key] .= ' (Nilai 1–4)';
+        }
+        if ($this->scored !== []) {
+            // The sum of the scores, right after the last scored question.
+            $at = max(array_map(fn (string $key) => array_search($key, array_keys($this->columns), true), $this->scored)) + 1;
+            $this->columns = array_slice($this->columns, 0, $at, true) + [self::TOTAL => 'Total Nilai'] + array_slice($this->columns, $at, null, true);
         }
 
         // The observed officer's name, when the form asks for it, comes right after "Diinput Oleh".
@@ -307,6 +336,8 @@ class ObservationReport
             $observation->submitterName(),
             ...array_map(
                 fn (string $key) => match (true) {
+                    $key === self::TOTAL => (string) ($this->total($answers) ?? '-'),
+                    isset($answers[$key]) && in_array($key, $this->scored, true) => (string) ($this->score($answers[$key]) ?? '-'),
                     isset($answers[$key]) => self::display($answers[$key]['field'], $answers[$key]['raw']),
                     $this->isResult($key) => $this->result($key, $answers) ?? '-',
                     default => '-',
@@ -354,6 +385,8 @@ class ObservationReport
             XlsxSheet::cell($observation->submitterName()),
             ...array_map(
                 fn (string $key) => match (true) {
+                    $key === self::TOTAL => XlsxSheet::cell($this->total($answers), 'number'),
+                    isset($answers[$key]) && in_array($key, $this->scored, true) => XlsxSheet::cell($this->score($answers[$key]), 'number'),
                     isset($answers[$key]) => self::typedCell($answers[$key]['field'], $answers[$key]['raw']),
                     $this->isResult($key) => XlsxSheet::cell($this->result($key, $answers)),
                     default => XlsxSheet::cell(null),
@@ -361,6 +394,31 @@ class ObservationReport
                 array_keys($this->columns),
             ),
         ];
+    }
+
+    /**
+     * A scored answer: the chosen option's place in the field's list, from 1.
+     *
+     * @param  array{field: IndicatorField, raw: mixed}  $answer
+     */
+    private function score(array $answer): ?int
+    {
+        $at = $answer['field']->options->sortBy('sort_order')->pluck('value')->search((string) $answer['raw'], true);
+
+        return $at === false ? null : $at + 1;
+    }
+
+    /**
+     * The sum of the scored answers; null unless every one is answered, so a
+     * partial survey never looks like a low score.
+     *
+     * @param  array<string, array{field: IndicatorField, raw: mixed}>  $answers
+     */
+    private function total(array $answers): ?int
+    {
+        $scores = array_map(fn (string $key) => isset($answers[$key]) ? $this->score($answers[$key]) : null, $this->scored);
+
+        return in_array(null, $scores, true) ? null : array_sum($scores);
     }
 
     /**

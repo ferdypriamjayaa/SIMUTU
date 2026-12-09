@@ -512,6 +512,49 @@ class ObservationReportPageTest extends TestCase
         $this->assertNotContains('Tercapai', $layout->row($observation->fresh(), 1));
     }
 
+    public function test_patient_survey_ratings_are_reported_as_scores_1_to_4(): void
+    {
+        $indicator = $this->indicator('INM', 'inm', 'Indikator Nasional Mutu', 'Survei Kepuasan Pasien');
+        $this->form($indicator, [
+            'jenis_kelamin' => ['type' => 'radio', 'label' => 'Jenis Kelamin', 'options' => ['l' => 'Laki-Laki', 'p' => 'Perempuan']],
+            'nilai_biaya' => ['type' => 'radio', 'label' => 'Biaya', 'section' => 'Penilaian Pelayanan',
+                'options' => ['a' => 'Sangat Mahal', 'b' => 'Cukup Mahal', 'c' => 'Murah', 'd' => 'Gratis']],
+        ]);
+        $rows = collect(['a', 'c', 'd'])->map(fn (string $a) => $this->observe($indicator, $this->ns3a, '2026-11-10', ['jenis_kelamin' => 'p', 'nilai_biaya' => $a]));
+
+        $layout = new ObservationReport($indicator->fresh());
+        $column = array_search('Penilaian Pelayanan — Biaya (Nilai 1–4)', $layout->headings(), true);
+
+        $this->assertNotFalse($column);
+        $this->assertSame(['1', '3', '4'], $rows->map(fn (Observation $o) => $layout->row($o->fresh(), 1)[$column])->all());
+        // Excel gets a number; other choices keep their label.
+        $this->assertSame(4, $layout->cells($rows[2]->fresh(), 1)[$column]['value']);
+        $this->assertContains('Perempuan', $layout->row($rows[0]->fresh(), 1));
+
+        // The total follows the last scored question.
+        $this->assertSame('Total Nilai', $layout->headings()[$column + 1]);
+        $this->assertSame('4', $layout->row($rows[2]->fresh(), 1)[$column + 1]);
+        $this->assertSame(4, $layout->cells($rows[2]->fresh(), 1)[$column + 1]['value']);
+    }
+
+    public function test_patient_survey_total_adds_all_scores_and_needs_every_answer(): void
+    {
+        $indicator = $this->indicator('INM', 'inm', 'Indikator Nasional Mutu', 'Survei Kepuasan Pasien');
+        $scale = ['a' => 'Buruk', 'b' => 'Cukup', 'c' => 'Baik', 'd' => 'Sangat Baik'];
+        $this->form($indicator, [
+            'nilai_sarana' => ['type' => 'radio', 'label' => 'Sarana', 'options' => $scale],
+            'nilai_perilaku' => ['type' => 'radio', 'label' => 'Perilaku', 'options' => $scale],
+        ]);
+        $full = $this->observe($indicator, $this->ns3a, '2026-11-10', ['nilai_sarana' => 'd', 'nilai_perilaku' => 'b']);
+        $partial = $this->observe($indicator, $this->ns3a, '2026-11-10', ['nilai_sarana' => 'd']);
+
+        $layout = new ObservationReport($indicator->fresh());
+        $column = array_search('Total Nilai', $layout->headings(), true);
+
+        $this->assertSame('6', $layout->row($full->fresh(), 1)[$column]);
+        $this->assertSame('-', $layout->row($partial->fresh(), 1)[$column]);
+    }
+
     public function test_indicator_must_be_one_reportable_indicator_of_the_category(): void
     {
         foreach ([
