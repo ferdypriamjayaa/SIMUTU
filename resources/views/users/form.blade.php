@@ -200,7 +200,7 @@
                 </div>
             </fieldset>
 
-            <x-form.actions :cancel="route('users.index')" />
+            <x-form.actions :cancel="route('users.index')" sticky />
         </form>
     </div>
 </x-app-layout>

@@ -51,7 +51,7 @@
                 </div>
             </fieldset>
 
-            <x-form.actions :cancel="$editing ? route('roles.show', $role) : route('roles.index')" />
+            <x-form.actions :cancel="$editing ? route('roles.show', $role) : route('roles.index')" sticky />
         </form>
     </div>
 </x-app-layout>

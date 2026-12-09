@@ -20,7 +20,7 @@
                 </x-form.field>
             @endif
 
-            <x-form.actions :cancel="route('indicators.show', ['category' => $category->slug])" />
+            <x-form.actions :cancel="route('indicators.show', ['category' => $category->slug])" sticky />
         </form>
     </div>
 </x-app-layout>

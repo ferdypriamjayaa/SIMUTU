@@ -123,7 +123,8 @@
                 x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
                 class="absolute inset-0 bg-gray-900/60 dark:bg-slate-950/80"></div>
 
-            {{-- Mobile: slides up from the bottom. Larger screens: fades and scales in, centred. --}}
+            {{-- Mobile: slides up from the bottom. Larger screens: fades and scales in, centred.
+                 Fixed height on both, so Batal/Simpan stay put when conditional fields show or hide. --}}
             <form action="{{ route('observations.store') }}" method="POST" data-keep-scroll
                 x-show="open"
                 x-on:input="dirty = true" x-on:change="dirty = true"
@@ -133,7 +134,7 @@
                 x-transition:leave="transition ease-in duration-150 motion-reduce:transition-none"
                 x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
                 x-transition:leave-end="opacity-0 translate-y-6 sm:translate-y-0 sm:scale-[0.97]"
-                class="relative flex h-[96dvh] w-full max-w-3xl transform-gpu flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl will-change-transform dark:bg-slate-900 sm:h-auto sm:max-h-[88vh] sm:rounded-2xl">
+                class="relative flex h-[96dvh] w-full max-w-3xl transform-gpu flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl will-change-transform dark:bg-slate-900 sm:h-[min(88vh,48rem)] sm:rounded-2xl">
                 @csrf
                 <input type="hidden" name="indicator_id" value="{{ $indicator->id }}" />
                 <input type="hidden" name="form_version_id" value="{{ $version->id }}" />

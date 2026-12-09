@@ -11,7 +11,7 @@
                 <x-form.input name="name" :value="$indicator->name" maxlength="255" required autofocus />
             </x-form.field>
 
-            <x-form.actions :cancel="route('indicators.show', ['category' => $category->slug])" submit="Simpan Perubahan" />
+            <x-form.actions :cancel="route('indicators.show', ['category' => $category->slug])" submit="Simpan Perubahan" sticky />
         </form>
     </div>
 </x-app-layout>
