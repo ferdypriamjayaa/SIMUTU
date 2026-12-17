@@ -370,12 +370,14 @@ class ObservationTest extends TestCase
 
         $response->assertOk();
         $this->assertSame('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', $response->headers->get('Content-Type'));
-        $sheet = $this->xlsxSheets($response->streamedContent())['Kepatuhan Identifikasi Pasien'];
-        $this->assertContains('Nama Pasien', $this->xlsxValues($sheet[2]));
-        $patients = array_map(fn (array $row) => $row['D']['value'], array_slice($sheet, 2, null, true));
-        $this->assertSame(['Pasien Unit A', '=HYPERLINK("x")'], array_values($patients));
+        // Every unit: one sheet per unit, so the unit is not a column and Nama Pasien is column C.
+        $sheets = $this->xlsxSheets($response->streamedContent());
+        $patients = fn (string $unit) => array_values(array_map(fn (array $row) => $row['C']['value'], array_slice($sheets[$unit], 2, null, true)));
+        $this->assertContains('Nama Pasien', $this->xlsxValues($sheets['Instalasi Gawat Darurat'][2]));
+        $this->assertSame(['Pasien Unit A'], $patients('Instalasi Gawat Darurat'));
+        $this->assertSame(['=HYPERLINK("x")'], $patients('Intensive Care Unit'));
         // User text is stored as text: a spreadsheet never evaluates it as a formula.
-        $this->assertSame('text', $sheet[4]['D']['type']);
+        $this->assertSame('text', $sheets['Intensive Care Unit'][3]['C']['type']);
 
         $filtered = $this->xlsxSheets($this->actingAs($user)->get(route('observations.export', [
             'format' => 'excel',

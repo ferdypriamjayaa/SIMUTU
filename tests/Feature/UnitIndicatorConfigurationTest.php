@@ -314,11 +314,11 @@ class UnitIndicatorConfigurationTest extends TestCase
         $this->assertFalse($listed[$fall->id]->assigned);
         $dashboard->assertSee('Data historis · tidak lagi ditetapkan');
 
-        // Admin export still includes it.
+        // Admin export still includes it, on the unit's own sheet although the unit is no longer mapped.
         $sheets = $this->xlsxSheets($this->actingAs($admin)
             ->get(route('observations.export', ['format' => 'excel', 'indicator_id' => $fall->id, 'start_date' => now()->subMonth()->toDateString(), 'end_date' => now()->toDateString()]))
             ->streamedContent());
-        $this->assertContains('Pasien Historis', $this->xlsxValues($sheets[XlsxWorkbook::sheetName($fall->name)][3]));
+        $this->assertContains('Pasien Historis', $this->xlsxValues($sheets[XlsxWorkbook::sheetName($this->twoUnit->name)][3]));
     }
 
     public function test_existing_observations_survive_full_reconfiguration(): void
